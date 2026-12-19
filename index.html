@@ -108,12 +108,46 @@ nav#tabs button.on{color:var(--pri)}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;justify-items:center}
 .pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--card);font-size:26px;font-weight:500}
 .pad button.e{background:transparent;pointer-events:none}
-.pad button:active{background:var(--line)}
+.pad button:active,.pad button.p{background:var(--line)}
+#lock{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .shake{animation:sh .35s}
 @keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 body.locked #view,body.locked .fab,body.locked nav#tabs,body.locked #ov,body.shield #view,body.shield .fab,body.shield nav#tabs,body.shield #ov{visibility:hidden}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(30,30,32,.94);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 #toast.on{opacity:1}
+/* ---------- animatsiyalar ---------- */
+button,.btn,.appt,.free,.dayb,.chip{transition:transform .14s ease,background-color .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease,box-shadow .2s ease}
+.appt:active,.free:active,.dayb:active,.btn:active,.acts button:active,.hbtns button:active,.dr:active,.seg button:active,.chips button:active,.link:active{transform:scale(.96)}
+.fab{transition:transform .15s ease}
+.fab:active{transform:scale(.9)}
+nav#tabs button span{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+nav#tabs button.on span{transform:translateY(-2px) scale(1.18)}
+@keyframes inR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes inL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@keyframes inU{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:.3;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(10,132,255,.5)}100%{box-shadow:0 0 0 14px rgba(10,132,255,0)}}
+@keyframes selPop{0%{transform:scale(.88)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+#view.nav-r{animation:inR .3s cubic-bezier(.2,.8,.2,1)}
+#view.nav-l{animation:inL .3s cubic-bezier(.2,.8,.2,1)}
+#view.nav-u{animation:inU .3s cubic-bezier(.2,.8,.2,1)}
+#view.stag .row,#view.stag .rrow,#view.stag .dr,#view.stag .stat{animation:rowIn .34s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 24ms)}
+#view.stag .dayb.sel{animation:selPop .32s ease}
+.appt.flash{animation:popIn .38s cubic-bezier(.34,1.56,.64,1),ring .9s ease-out}
+#ov{display:flex;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .3s}
+#ov.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease}
+#sheet{transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.9,.25,1)}
+#ov.on #sheet{transform:none}
+#toast{transform:translate(-50%,-16px);transition:opacity .2s ease,transform .3s cubic-bezier(.2,.9,.25,1)}
+#toast.on{transform:translate(-50%,0)}
+#lock{display:flex;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
+#lock.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease}
+.dots i{transition:background-color .15s ease,transform .18s cubic-bezier(.34,1.56,.64,1)}
+.dots i.f{transform:scale(1.2)}
+.pad button{transition:transform .1s ease,background-color .25s ease}
+.pad button:active,.pad button.p{transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -214,12 +248,13 @@ function renderDay() {
     const here = A.filter(a => a.time === t);
     if (here.length) {
       for (const a of here) {
-        rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="appt ${a.status}" data-act="edit" data-id="${a.id}"><div class="nm">${esc(a.name)}</div><div class="sb">${esc(a.phone || "")}${a.note ? (a.phone ? " · " : "") + esc(a.note) : ""}${a.reminded ? " · ✓ eslatma" : ""}</div><span class="chip ${a.status}">${ST[a.status] || ""}</span></button></div>`;
+        rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="appt ${a.status}${a.id === lastSaved ? " flash" : ""}" data-act="edit" data-id="${a.id}"><div class="nm">${esc(a.name)}</div><div class="sb">${esc(a.phone || "")}${a.note ? (a.phone ? " · " : "") + esc(a.note) : ""}${a.reminded ? " · ✓ eslatma" : ""}</div><span class="chip ${a.status}">${ST[a.status] || ""}</span></button></div>`;
       }
     } else {
       rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="free" data-act="new" data-time="${t}">Bo'sh — yozish</button></div>`;
     }
   }
+  lastSaved = null;
   const freeCnt = slots.filter(t => !A.some(a => a.time === t)).length;
   let body = rows;
   if (!slots.length) body = `<div class="empty">Dam olish kuni${A.length ? "" : "<br>Bu kunga yozuv yo'q"}</div>` + rows;
@@ -297,12 +332,43 @@ function renderSettings() {
       <input type="file" id="restoreFile" accept=".json,application/json" hidden>
       <div class="hint">Tiklash hozirgi bazani zaxiradagi bilan almashtiradi. Telegramdagi .json faylni avval "Fayllar"ga saqlab oling.</div>
     </div>
-    <div class="hint" style="text-align:center">Jami yozuvlar: ${db.appts.length} · Ma'lumotlar faqat shu telefonda saqlanadi</div>`;
+    <div class="hint" style="text-align:center">Jami yozuvlar: ${db.appts.length} · Ma'lumotlar faqat shu telefonda saqlanadi · v5</div>`;
 }
 
 /* ---------- forma (varaq) ---------- */
 function openSheet(html) { $("#sheet").innerHTML = html; $("#ov").classList.add("on"); }
-function closeSheet() { $("#ov").classList.remove("on"); $("#sheet").innerHTML = ""; }
+function closeSheet() {
+  $("#ov").classList.remove("on");
+  setTimeout(() => { if (!$("#ov").classList.contains("on")) $("#sheet").innerHTML = ""; }, 330);
+}
+
+/* ---------- ekran almashish animatsiyasi ---------- */
+const TABS = ["day", "search", "rep", "set"];
+let animTimer, lastSaved = null;
+function animateView(kind) {
+  const v = $("#view");
+  v.classList.remove("nav-r", "nav-l", "nav-u", "stag"); void v.offsetWidth;
+  if (kind) v.classList.add("nav-" + kind);
+  v.classList.add("stag");
+  v.querySelectorAll(".row,.rrow,.dr,.stat").forEach((el, i) => el.style.setProperty("--i", Math.min(i, 14)));
+  clearTimeout(animTimer);
+  animTimer = setTimeout(() => v.classList.remove("nav-r", "nav-l", "nav-u", "stag"), 900);
+  if (view === "rep") countUp();
+}
+function countUp() {
+  $("#view").querySelectorAll(".stat b").forEach(el => {
+    const m = el.textContent.match(/^(\d+)(%?)$/);
+    if (!m) return;
+    const to = Number(m[1]), suf = m[2], t0 = performance.now(), dur = 550;
+    const step = t => {
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(to * e) + suf;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    el.textContent = "0" + suf;
+    requestAnimationFrame(step);
+  });
+}
 
 function firstFreeTime(date) {
   const taken = apptsOn(date).map(a => a.time);
@@ -321,6 +387,7 @@ function openForm(id, date, time) {
     <label>Izoh<textarea id="f_note" rows="2">${esc(v.note)}</textarea></label>
     ${a ? `<div class="seg">${Object.keys(ST).map(k => `<button class="${k} ${formStatus === k ? "on" : ""}" data-act="status" data-st="${k}">${ST[k]}</button>`).join("")}</div>` : ""}
     <button class="btn pri" data-act="save" data-id="${a ? a.id : ""}">Saqlash</button>
+    ${a && a.phone && db.settings.remChan === "tg" ? `<button class="btn" data-act="copyrem" data-id="${a.id}">📋 Matnni nusxalash</button>` : ""}
     ${a ? remAnchor(a, "btn") : ""}
     ${a && a.phone ? `<a class="btn" href="tel:${esc(a.phone.replace(/[^\d+]/g, ""))}">📞 Qo'ng'iroq qilish</a>` : ""}
     ${a ? `<button class="btn red" data-act="del" data-id="${a.id}">O'chirish</button>` : ""}
@@ -338,12 +405,19 @@ function saveForm(id) {
   if (id) {
     const a = db.appts.find(x => x.id === id);
     Object.assign(a, { name, phone, date, time, note, status: formStatus });
+    lastSaved = id;
   } else {
-    db.appts.push({ id: uid(), name, phone, date, time, note, status: "kutilmoqda", created: Date.now() });
+    const nid = uid();
+    db.appts.push({ id: nid, name, phone, date, time, note, status: "kutilmoqda", created: Date.now() });
+    lastSaved = nid;
   }
   saveDb();
+  const moved = date !== cur || view !== "day";
   cur = date; view = "day";
   closeSheet(); render();
+  if (moved) animateView("u");
+  const f = document.querySelector(".appt.flash");
+  if (f) setTimeout(() => f.scrollIntoView({ block: "center", behavior: "smooth" }), 120);
   toast("Saqlandi ✓");
 }
 
@@ -409,13 +483,19 @@ async function shareFile(file) {
   a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-async function copyText(t) {
-  try { await navigator.clipboard.writeText(t); return true; }
-  catch (e) {
-    const x = document.createElement("textarea"); x.value = t; document.body.appendChild(x); x.select();
-    try { document.execCommand("copy"); } catch (_) {}
-    x.remove(); return false;
-  }
+function copyTextSync(t) {
+  const x = document.createElement("textarea");
+  x.value = t; x.setAttribute("readonly", "");
+  x.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;font-size:16px";
+  document.body.appendChild(x); x.focus(); x.select(); x.setSelectionRange(0, t.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  x.remove(); return ok;
+}
+// Avval sinxron nusxalaymiz: chat ochilishidan oldin tugab bo'lsin
+function copyText(t) {
+  if (copyTextSync(t)) return Promise.resolve(true);
+  try { return navigator.clipboard.writeText(t).then(() => true, () => false); } catch (e) { return Promise.resolve(false); }
 }
 
 /* ---------- bemorga eslatma (SMS / Telegram / WhatsApp) ---------- */
@@ -495,8 +575,9 @@ function showLock(mode, cb) { lockSt = { mode, buf: "", first: "", cb: cb || nul
 function hideLock() { $("#lock").classList.remove("on"); lockSt = null; }
 function lockNow() { if (locked) return; closeSheet(); setLocked(true); showLock("unlock"); }
 function drawDots() {
-  const n = lockSt ? lockSt.buf.length : 0;
-  $("#lkDots").innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < n ? "f" : ""}"></i>`).join("");
+  const n = lockSt ? lockSt.buf.length : 0, el = $("#lkDots");
+  if (el.children.length !== 4) el.innerHTML = "<i></i><i></i><i></i><i></i>";
+  Array.from(el.children).forEach((c, i) => c.classList.toggle("f", i < n));
 }
 function drawLock() {
   const st = lockSt; if (!st) return;
@@ -646,10 +727,14 @@ document.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "overlay") { if (e.target === b) closeSheet(); return; }
   switch (act) {
-    case "tab": view = b.dataset.tab; render(); scrollTo(0, 0); break;
-    case "today": cur = fmt(new Date()); render(); break;
-    case "pick": cur = b.dataset.date; render(); break;
-    case "wk": { const d = parse(cur); d.setDate(d.getDate() + Number(b.dataset.d)); cur = fmt(d); render(); break; }
+    case "tab": {
+      const o = TABS.indexOf(view), n = TABS.indexOf(b.dataset.tab);
+      view = b.dataset.tab; render(); scrollTo(0, 0);
+      animateView(n === o ? "" : (n > o ? "r" : "l")); break;
+    }
+    case "today": { const t = fmt(new Date()), k = t > cur ? "r" : (t < cur ? "l" : ""); cur = t; render(); animateView(k); break; }
+    case "pick": { const k = b.dataset.date > cur ? "r" : (b.dataset.date < cur ? "l" : ""); cur = b.dataset.date; render(); animateView(k); break; }
+    case "wk": { const dd = Number(b.dataset.d), d = parse(cur); d.setDate(d.getDate() + dd); cur = fmt(d); render(); animateView(dd > 0 ? "r" : "l"); break; }
     case "fab": openForm(null, view === "day" ? cur : fmt(new Date())); break;
     case "new": openForm(null, cur, b.dataset.time); break;
     case "edit": openForm(b.dataset.id); break;
@@ -676,9 +761,14 @@ document.addEventListener("click", e => {
     case "rem": {
       const a = db.appts.find(x => x.id === b.dataset.id);
       if (!a) break;
-      if (db.settings.remChan === "tg") { copyText(remText(a)); toast("Matn nusxalandi. Telegramda joylashtiring"); }
+      if (db.settings.remChan === "tg") copyText(remText(a)).then(ok => toast(ok ? "Matn nusxalandi. Chatda yozish maydonini bosib «Joylashtirish»ni tanlang" : "Nusxalab bo'lmadi. «📋 Matnni nusxalash» tugmasidan foydalaning"));
       a.reminded = Date.now(); saveDb();
       b.textContent = "✓ Qayta yuborish";
+      break;
+    }
+    case "copyrem": {
+      const a = db.appts.find(x => x.id === b.dataset.id);
+      if (a) copyText(remText(a)).then(ok => toast(ok ? "Matn nusxalandi ✓" : "Nusxalab bo'lmadi"));
       break;
     }
     case "remlist": openReminders(); break;
@@ -688,9 +778,9 @@ document.addEventListener("click", e => {
     case "pinset": showLock("set1"); break;
     case "pinchange": showLock("verify", () => showLock("set1")); break;
     case "pinoff": showLock("verify", () => { lock.hash = ""; lock.salt = ""; wr(LOCKKEY, lock); toast("PIN-kod o'chirildi"); render(); }); break;
-    case "repmode": rep.mode = b.dataset.m; render(); break;
-    case "repnav": repShift(Number(b.dataset.d)); render(); break;
-    case "gotoday": cur = b.dataset.date; view = "day"; render(); scrollTo(0, 0); break;
+    case "repmode": rep.mode = b.dataset.m; render(); animateView("u"); break;
+    case "repnav": { const dd = Number(b.dataset.d); repShift(dd); render(); animateView(dd > 0 ? "r" : "l"); break; }
+    case "gotoday": cur = b.dataset.date; view = "day"; render(); scrollTo(0, 0); animateView("u"); break;
     case "xlsx": exportXlsx(); break;
   }
 });
@@ -701,7 +791,7 @@ document.addEventListener("input", e => {
 
 document.addEventListener("change", e => {
   const el = e.target;
-  if (el.id === "jump") { if (el.value) { cur = el.value; render(); } return; }
+  if (el.id === "jump") { if (el.value) { const k = el.value > cur ? "r" : (el.value < cur ? "l" : ""); cur = el.value; render(); animateView(k); } return; }
   if (el.id === "restoreFile") { if (el.files[0]) restoreFrom(el.files[0]); el.value = ""; return; }
   if (el.id === "f_name") {
     const ph = $("#f_phone");
@@ -735,6 +825,17 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- ishga tushirish ---------- */
+// PIN klaviaturasi: raqam barmoq ttegishi bilan qabul qilinadi (iOS zoom va ikki marta bosish muammosiz)
+(function () {
+  const padEl = $("#lkPad");
+  padEl.addEventListener("touchstart", e => {
+    e.preventDefault();
+    const b = e.target.closest("[data-k]");
+    if (!b) return;
+    b.classList.add("p"); setTimeout(() => b.classList.remove("p"), 130);
+    lockKey(b.dataset.k);
+  }, { passive: false });
+})();
 ["gesturestart", "gesturechange", "gestureend"].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
