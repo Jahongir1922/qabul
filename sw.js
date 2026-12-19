@@ -1,4 +1,4 @@
-const C = "qabul-v1";
+const C = "qabul-v2";
 const FILES = ["./", "index.html", "manifest.json", "icon-180.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

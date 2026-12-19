@@ -82,6 +82,34 @@ nav#tabs button.on{color:var(--pri)}
 .seg button.on{background:var(--pri);color:#fff}
 .seg button.on.keldi{background:var(--ok)}
 .seg button.on.kelmadi{background:var(--bad)}
+.acts{display:flex;gap:6px;margin:0 0 10px;overflow-x:auto}
+.acts button{flex:none;background:var(--card);border:0;border-radius:20px;padding:8px 12px;font-size:14px;font-weight:600;color:var(--pri);white-space:nowrap}
+.btn.sm{display:inline-block;width:auto;margin:0;padding:9px 12px;flex:none;font-size:14px}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 12px;margin:6px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.stat{background:var(--card);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--sub)}
+.stat.ok b{color:var(--ok)}
+.stat.bad b{color:var(--bad)}
+.dr{display:flex;justify-content:space-between;gap:8px;width:100%;background:var(--card);border:0;border-radius:12px;padding:11px 12px;margin:5px 0;text-align:left}
+.dr span:last-child{color:var(--sub);font-size:14px}
+.settext{width:100%;background:var(--bg);border:0;border-radius:8px;padding:9px;margin:4px 0 8px;min-height:84px;font-size:16px}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+#lock.on{display:flex}
+.lk{text-align:center;width:100%;max-width:320px}
+.lkt{font-size:20px;font-weight:700;margin-bottom:4px}
+.lks{color:var(--sub);font-size:14px;min-height:20px;margin-bottom:14px}
+.dots{display:flex;justify-content:center;gap:16px;margin-bottom:22px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--pri)}
+.dots i.f{background:var(--pri)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;justify-items:center}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--card);font-size:26px;font-weight:500}
+.pad button.e{background:transparent;pointer-events:none}
+.pad button:active{background:var(--line)}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+body.locked #view,body.locked .fab,body.locked nav#tabs,body.locked #ov,body.shield #view,body.shield .fab,body.shield nav#tabs,body.shield #ov{visibility:hidden}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);background:rgba(30,30,32,.94);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 #toast.on{opacity:1}
 </style>
@@ -92,9 +120,11 @@ nav#tabs button.on{color:var(--pri)}
 <nav id="tabs">
   <button data-act="tab" data-tab="day"><span>🗓</span>Kun</button>
   <button data-act="tab" data-tab="search"><span>🔍</span>Qidiruv</button>
+  <button data-act="tab" data-tab="rep"><span>📊</span>Hisobot</button>
   <button data-act="tab" data-tab="set"><span>⚙️</span>Sozlamalar</button>
 </nav>
 <div id="ov" data-act="overlay"><div id="sheet"></div></div>
+<div id="lock"><div class="lk"><div class="lkt" id="lkTitle"></div><div class="lks" id="lkSub"></div><div class="dots" id="lkDots"></div><div class="pad" id="lkPad"></div><button class="link" id="lkAlt" data-act="lockalt"></button></div></div>
 <datalist id="names"></datalist>
 <div id="toast"></div>
 
@@ -116,19 +146,23 @@ const longDate = s => { const d = parse(s); return d.getDate() + "-" + MN[d.getM
 const ST = { kutilmoqda: "Kutilmoqda", keldi: "Keldi", kelmadi: "Kelmadi" };
 
 /* ---------- saqlash (telefonning o'zida) ---------- */
-const KEY = "qabul_data_v1", TGKEY = "qabul_tg_v1", METAKEY = "qabul_meta_v1";
-const DEF = { doctor: "", start: "09:00", end: "18:00", breakOn: true, breakStart: "13:00", breakEnd: "14:00", slot: 30, days: [1, 2, 3, 4, 5, 6] };
+const KEY = "qabul_data_v1", TGKEY = "qabul_tg_v1", METAKEY = "qabul_meta_v1", LOCKKEY = "qabul_lock_v1";
+const DEF = { doctor: "", start: "09:00", end: "18:00", breakOn: true, breakStart: "13:00", breakEnd: "14:00", slot: 30, days: [1, 2, 3, 4, 5, 6],
+  remChan: "sms", docAuto: false,
+  remText: "Assalomu alaykum, {ism}! Eslatamiz: {sana} kuni soat {vaqt} da shifokor qabuliga yozilgansiz. Kela olmasangiz, iltimos oldindan xabar bering." };
 function rd(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function wr(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast("Saqlab bo'lmadi! Xotirani tekshiring"); return false; } }
 
 let db = rd(KEY, null) || { appts: [] };
 db.settings = Object.assign({}, DEF, db.settings || {});
 db.appts = Array.isArray(db.appts) ? db.appts : [];
-let tg = Object.assign({ token: "", chat: "" }, rd(TGKEY, {}));
-let meta = Object.assign({ lastBackup: 0, dirty: false }, rd(METAKEY, {}));
+let tg = Object.assign({ token: "", chat: "", doctor: "" }, rd(TGKEY, {}));
+let meta = Object.assign({ lastBackup: 0, dirty: false, docSent: "" }, rd(METAKEY, {}));
+let lock = Object.assign({ hash: "", salt: "", after: 60 }, rd(LOCKKEY, {}));
 const saveDb = () => { wr(KEY, db); meta.dirty = true; wr(METAKEY, meta); };
 
 let view = "day", cur = fmt(new Date()), q = "", formStatus = "kutilmoqda";
+let rep = { mode: "month", anchor: fmt(new Date()), from: "", to: "" };
 
 /* ---------- jadval mantiqi ---------- */
 function apptsOn(d) { return db.appts.filter(a => a.date === d).sort((a, b) => a.time.localeCompare(b.time)); }
@@ -146,8 +180,8 @@ function slotsFor(dateStr) {
 /* ---------- ko'rinishlar ---------- */
 function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === view));
-  $(".fab").style.display = view === "set" ? "none" : "block";
-  if (view === "day") renderDay(); else if (view === "search") renderSearch(); else renderSettings();
+  $(".fab").style.display = (view === "set" || view === "rep") ? "none" : "block";
+  if (view === "day") renderDay(); else if (view === "search") renderSearch(); else if (view === "rep") renderReport(); else renderSettings();
   const names = [...new Set(db.appts.map(a => a.name))].sort();
   $("#names").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
 }
@@ -178,7 +212,7 @@ function renderDay() {
     const here = A.filter(a => a.time === t);
     if (here.length) {
       for (const a of here) {
-        rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="appt ${a.status}" data-act="edit" data-id="${a.id}"><div class="nm">${esc(a.name)}</div><div class="sb">${esc(a.phone || "")}${a.note ? (a.phone ? " · " : "") + esc(a.note) : ""}</div><span class="chip ${a.status}">${ST[a.status] || ""}</span></button></div>`;
+        rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="appt ${a.status}" data-act="edit" data-id="${a.id}"><div class="nm">${esc(a.name)}</div><div class="sb">${esc(a.phone || "")}${a.note ? (a.phone ? " · " : "") + esc(a.note) : ""}${a.reminded ? " · ✓ eslatma" : ""}</div><span class="chip ${a.status}">${ST[a.status] || ""}</span></button></div>`;
       }
     } else {
       rows += `<div class="row ${isPast(t) ? "past" : ""}"><div class="t">${t}</div><button class="free" data-act="new" data-time="${t}">Bo'sh — yozish</button></div>`;
@@ -197,8 +231,8 @@ function renderDay() {
     <div class="hdr"><div><h1>${title}</h1><div class="sub">${s.doctor ? esc(s.doctor) + " · " : ""}Yozilgan: ${A.length}${slots.length ? " · Bo'sh: " + freeCnt : ""}</div></div>
       <div class="hbtns"><button data-act="today">Bugun</button><label class="ib">📅<input type="date" id="jump" value="${cur}"></label></div></div>
     <div class="strip">${strip}</div>
-    ${banner}${body}
-    ${A.length ? `<button class="link" data-act="share">📤 Kun ro'yxatini ulashish</button>` : ""}`;
+    <div class="acts"><button data-act="remlist">💬 Eslatmalar</button><button data-act="todoctor">👨‍⚕️ Shifokorga</button>${A.length ? `<button data-act="share">📤 Ulashish</button>` : ""}</div>
+    ${banner}${body}`;
 }
 
 function renderSearch() {
@@ -236,9 +270,24 @@ function renderSettings() {
     <div class="box"><h3>Zaxira nusxa (Telegram)</h3>
       <div class="set"><span>Bot token</span><input data-tg="token" value="${esc(tg.token)}" placeholder="123456:ABC..." autocapitalize="off" autocorrect="off"></div>
       <div class="set"><span>Chat ID</span><input data-tg="chat" value="${esc(tg.chat)}" placeholder="123456789" inputmode="numeric"></div>
+      <div class="set"><span>Shifokor chat ID</span><input data-tg="doctor" value="${esc(tg.doctor)}" placeholder="shifokorning ID'si" inputmode="numeric"></div>
+      <div class="set"><span>17:00 dan keyin avto-yuborish</span><input type="checkbox" data-set="docAuto" ${s.docAuto ? "checked" : ""}></div>
+      <div class="hint">"Shifokorga" tugmasi keyingi qabul kunining ro'yxatini shifokorning Telegramiga yuboradi. Shifokor avval botga /start yozgan bo'lishi kerak. Avto-yuborish ilova 17:00 dan keyin ochilganda ishlaydi.</div>
       <div class="hint">Oxirgi zaxira: <b>${lastBackupStr()}</b>. Ilova har kuni birinchi ochilganda zaxirani o'zi yuboradi.</div>
       <button class="btn pri" data-act="backup">Zaxirani hozir yuborish</button>
       <div class="hint">Bot yaratish: Telegramda @BotFather → /newbot → token. Chat ID: botga /start yozing, so'ng @userinfobot dan o'zingizning ID'ingizni oling.</div>
+    </div>
+    <div class="box"><h3>Bemorga eslatma</h3>
+      <div class="set"><span>Kanal</span><select data-set="remChan">${Object.keys(CHAN).map(k => `<option value="${k}" ${s.remChan === k ? "selected" : ""}>${CHAN[k]}</option>`).join("")}</select></div>
+      <textarea class="settext" data-set="remText">${esc(s.remText)}</textarea>
+      <div class="hint">O'zgaruvchilar: {ism} {sana} {vaqt} {shifokor}. Telegram uchun matn avval nusxalanadi, chat ochilgach joylashtirasiz.</div>
+    </div>
+    <div class="box"><h3>PIN-kod</h3>
+      ${lock.hash ? `<div class="set"><span>Holati</span><b style="color:var(--ok)">Yoqilgan ✓</b></div>
+      <div class="set"><span>Qulflash</span><select data-lock="after">${[[0, "Har safar (darhol)"], [60, "1 daqiqadan keyin"], [300, "5 daqiqadan keyin"], [900, "15 daqiqadan keyin"]].map(o => `<option value="${o[0]}" ${lock.after === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div>
+      <button class="btn" data-act="pinchange">PIN-kodni o'zgartirish</button>
+      <button class="btn red" data-act="pinoff">PIN-kodni o'chirish</button>` : `<button class="btn pri" data-act="pinset">PIN-kod o'rnatish</button>`}
+      <div class="hint">PIN ilovani ochishda so'raladi. Bu ilova ichidagi qulf: telefonning o'z ekran qulfi (Face ID / kod) ham yoqilgan bo'lsin. PIN esdan chiqsa, faqat ma'lumotni o'chirib, zaxiradan tiklash mumkin.</div>
     </div>
     <div class="box"><h3>Fayl orqali</h3>
       <button class="btn" data-act="export">Faylga saqlash (Fayllar / iCloud)</button>
@@ -270,6 +319,7 @@ function openForm(id, date, time) {
     <label>Izoh<textarea id="f_note" rows="2">${esc(v.note)}</textarea></label>
     ${a ? `<div class="seg">${Object.keys(ST).map(k => `<button class="${k} ${formStatus === k ? "on" : ""}" data-act="status" data-st="${k}">${ST[k]}</button>`).join("")}</div>` : ""}
     <button class="btn pri" data-act="save" data-id="${a ? a.id : ""}">Saqlash</button>
+    ${a ? remAnchor(a, "btn") : ""}
     ${a && a.phone ? `<a class="btn" href="tel:${esc(a.phone.replace(/[^\d+]/g, ""))}">📞 Qo'ng'iroq qilish</a>` : ""}
     ${a ? `<button class="btn red" data-act="del" data-id="${a.id}">O'chirish</button>` : ""}
     <button class="btn" data-act="close">Bekor qilish</button>`);
@@ -328,13 +378,7 @@ async function autoBackup() {
 async function exportFile() {
   const name = "qabul-zaxira-" + fmt(new Date()) + ".json";
   const file = new File([JSON.stringify(exportData(), null, 2)], name, { type: "application/json" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; }
-    catch (e) { if (e.name === "AbortError") return; }
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  await shareFile(file);
 }
 async function restoreFrom(file) {
   try {
@@ -342,16 +386,252 @@ async function restoreFrom(file) {
     if (!j || !Array.isArray(j.appts)) throw new Error("Bu zaxira fayli emas");
     const ok = j.appts.filter(a => a && a.name && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && /^\d{2}:\d{2}$/.test(a.time));
     if (!confirm(`Hozirgi baza (${db.appts.length} ta yozuv) o'chiriladi va zaxiradagi ${ok.length} ta yozuv bilan almashtiriladi. Davom etasizmi?`)) return;
-    db.appts = ok.map(a => ({ id: a.id || uid(), name: String(a.name), phone: a.phone || "", date: a.date, time: a.time, note: a.note || "", status: ST[a.status] ? a.status : "kutilmoqda", created: a.created || Date.now() }));
+    db.appts = ok.map(a => ({ id: a.id || uid(), name: String(a.name), phone: a.phone || "", date: a.date, time: a.time, note: a.note || "", status: ST[a.status] ? a.status : "kutilmoqda", created: a.created || Date.now(), reminded: a.reminded || 0 }));
     if (j.settings) db.settings = Object.assign({}, DEF, j.settings);
     saveDb(); render(); toast("Tiklandi: " + db.appts.length + " ta yozuv ✓");
   } catch (e) { toast("Tiklab bo'lmadi: " + e.message); }
 }
 async function shareDay() {
-  const A = apptsOn(cur);
-  const text = (db.settings.doctor ? db.settings.doctor + " — " : "") + longDate(cur) + "\n" + A.map(a => a.time + " — " + a.name + (a.phone ? " (" + a.phone + ")" : "")).join("\n");
+  const text = dayText(cur);
   if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; } }
   try { await navigator.clipboard.writeText(text); toast("Ro'yxat nusxalandi"); } catch (e) { toast("Nusxalab bo'lmadi"); }
+}
+
+/* ---------- umumiy: fayl ulashish, nusxalash ---------- */
+async function shareFile(file) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: file.name }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const x = document.createElement("textarea"); x.value = t; document.body.appendChild(x); x.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    x.remove(); return false;
+  }
+}
+
+/* ---------- bemorga eslatma (SMS / Telegram / WhatsApp) ---------- */
+const CHAN = { sms: "SMS", tg: "Telegram", wa: "WhatsApp" };
+const digitsOf = p => { let d = String(p || "").replace(/\D/g, ""); if (d.length === 9) d = "998" + d; return d; };
+const dateWord = s => { const d = parse(s); return d.getDate() + "-" + MN[d.getMonth()] + " (" + WL[d.getDay()].toLowerCase() + ")"; };
+function remText(a) {
+  const s = db.settings;
+  return (s.remText || DEF.remText)
+    .replace(/\{ism\}/g, () => a.name).replace(/\{sana\}/g, () => dateWord(a.date))
+    .replace(/\{vaqt\}/g, () => a.time).replace(/\{shifokor\}/g, () => s.doctor || "shifokor");
+}
+function remAnchor(a, cls) {
+  const d = digitsOf(a.phone);
+  if (!d) return "";
+  const t = encodeURIComponent(remText(a)), ch = db.settings.remChan;
+  let href, blank = true;
+  if (ch === "wa") href = "https://wa.me/" + d + "?text=" + t;
+  else if (ch === "tg") href = "https://t.me/+" + d;
+  else { href = "sms:+" + d + "&body=" + t; blank = false; }
+  return `<a class="${cls}" href="${esc(href)}" ${blank ? 'target="_blank" rel="noopener"' : ""} data-act="rem" data-id="${a.id}">${a.reminded ? "✓ Qayta yuborish" : "💬 Eslatma yuborish (" + CHAN[ch] + ")"}</a>`;
+}
+function nextBookedDate() {
+  const t = new Date();
+  for (let i = 1; i <= 7; i++) { const d = new Date(t); d.setDate(t.getDate() + i); const k = fmt(d); if (apptsOn(k).length) return k; }
+  const d = new Date(t); d.setDate(t.getDate() + 1); return fmt(d);
+}
+function openReminders() {
+  const date = nextBookedDate();
+  const A = apptsOn(date).filter(a => a.status === "kutilmoqda");
+  const rows = A.map(a => `<div class="rrow"><div style="min-width:0"><b>${a.time}</b> ${esc(a.name)}<div class="sub">${esc(a.phone || "Telefon yo'q")}${a.reminded ? " · ✓ yuborilgan" : ""}</div></div>${remAnchor(a, "btn pri sm")}</div>`).join("");
+  openSheet(`<h2>Eslatma: ${longDate(date)}</h2>${A.length ? rows : `<div class="empty">Bu kunga eslatma yuboriladigan bemor yo'q</div>`}
+    <div class="hint">Kanal: ${CHAN[db.settings.remChan]} (Sozlamalarda o'zgartirasiz). Tugmani bossangiz xabar tayyor matn bilan ochiladi, faqat "Yuborish"ni bosasiz.</div>
+    <button class="btn" data-act="close">Yopish</button>`);
+}
+
+/* ---------- shifokorga ro'yxat yuborish ---------- */
+function dayText(date) {
+  const A = apptsOn(date);
+  return (db.settings.doctor ? db.settings.doctor + " — " : "") + longDate(date) + "\nJami: " + A.length + " ta bemor\n" +
+    A.map(a => a.time + " — " + a.name + (a.phone ? " (" + a.phone + ")" : "")).join("\n");
+}
+async function tgSend(chat, text) {
+  if (!tg.token) throw new Error("Bot token kiritilmagan");
+  const fd = new FormData(); fd.append("chat_id", chat); fd.append("text", text);
+  let j;
+  try { const r = await fetch("https://api.telegram.org/bot" + tg.token + "/sendMessage", { method: "POST", body: fd }); j = await r.json(); }
+  catch (e) { throw new Error("Internet yo'q yoki Telegramga ulanib bo'lmadi"); }
+  if (!j.ok) throw new Error(j.description || "Telegram xatosi");
+}
+async function sendToDoctor(auto) {
+  if (!tg.doctor) { if (!auto) toast("Sozlamalarda shifokor chat ID'sini kiriting"); return; }
+  const date = nextBookedDate();
+  if (!apptsOn(date).length) { if (!auto) toast("Keyingi kunlarga yozuv yo'q"); return; }
+  const text = dayText(date);
+  if (auto && meta.docSent === text) return;
+  try { await tgSend(tg.doctor, text); meta.docSent = text; wr(METAKEY, meta); toast("Shifokorga yuborildi ✓ (" + longDate(date) + ")"); }
+  catch (e) { if (!auto) toast("Yuborilmadi: " + e.message); }
+}
+function autoDoctor() { if (db.settings.docAuto && new Date().getHours() >= 17) sendToDoctor(true); }
+
+/* ---------- PIN qulf ---------- */
+let lockSt = null, locked = false, hiddenAt = 0, failCount = 0, lockUntil = 0;
+async function hashPin(pin, salt) {
+  const s = salt + ":" + pin;
+  if (window.crypto && crypto.subtle && window.TextEncoder) {
+    try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return "h" + Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join(""); } catch (e) {}
+  }
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return "f" + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+function setLocked(v) { locked = v; document.body.classList.toggle("locked", v); }
+function showLock(mode, cb) { lockSt = { mode, buf: "", first: "", cb: cb || null }; drawLock(); $("#lock").classList.add("on"); }
+function hideLock() { $("#lock").classList.remove("on"); lockSt = null; }
+function lockNow() { if (locked) return; closeSheet(); setLocked(true); showLock("unlock"); }
+function drawDots() {
+  const n = lockSt ? lockSt.buf.length : 0;
+  $("#lkDots").innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < n ? "f" : ""}"></i>`).join("");
+}
+function drawLock() {
+  const st = lockSt; if (!st) return;
+  const T = { unlock: ["PIN-kodni kiriting", "Qabul jadvali qulflangan"], verify: ["Joriy PIN-kodni kiriting", ""], set1: ["Yangi PIN-kod", "4 ta raqam kiriting"], set2: ["PIN-kodni takrorlang", ""] }[st.mode];
+  $("#lkTitle").textContent = T[0]; $("#lkSub").textContent = T[1];
+  $("#lkPad").innerHTML = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map(k => k === "" ? `<button class="e"></button>` : `<button data-act="key" data-k="${k}">${k === "del" ? "⌫" : k}</button>`).join("");
+  $("#lkAlt").textContent = st.mode === "unlock" ? "PINni unutdim" : "Bekor qilish";
+  drawDots();
+}
+function lockFail(st) {
+  failCount++;
+  const d = $("#lkDots"); d.classList.add("shake"); setTimeout(() => d.classList.remove("shake"), 400);
+  if (failCount >= 5) { lockUntil = Date.now() + 30000; failCount = 0; toast("5 marta xato. 30 soniya kuting"); } else toast("PIN-kod noto'g'ri");
+  st.buf = ""; drawDots();
+}
+async function lockKey(k) {
+  const st = lockSt; if (!st) return;
+  if (k === "del") { st.buf = st.buf.slice(0, -1); return drawDots(); }
+  if (st.buf.length >= 4) return;
+  st.buf += k; drawDots();
+  if (st.buf.length < 4) return;
+  const pin = st.buf;
+  if (st.mode === "unlock" || st.mode === "verify") {
+    if (Date.now() < lockUntil) { toast("Biroz kuting..."); st.buf = ""; return drawDots(); }
+    if ((await hashPin(pin, lock.salt)) !== lock.hash) return lockFail(st);
+    failCount = 0; hideLock();
+    if (st.mode === "unlock") { setLocked(false); render(); autoBackup(); autoDoctor(); }
+    else if (st.cb) st.cb();
+  } else if (st.mode === "set1") {
+    st.first = pin; st.buf = ""; st.mode = "set2"; drawLock();
+  } else if (st.mode === "set2") {
+    if (pin !== st.first) { toast("PIN-kodlar mos kelmadi"); st.mode = "set1"; st.buf = ""; st.first = ""; return drawLock(); }
+    lock.salt = uid(); lock.hash = await hashPin(pin, lock.salt); wr(LOCKKEY, lock);
+    hideLock(); toast("PIN-kod o'rnatildi ✓"); render();
+  }
+}
+function lockAlt() {
+  if (!lockSt) return;
+  if (lockSt.mode === "unlock") {
+    if (!confirm("PIN-kod esdan chiqqan bo'lsa, faqat barcha ma'lumotni o'chirib, qayta boshlash mumkin (keyin Telegramdagi zaxiradan tiklaysiz). Davom etasizmi?")) return;
+    if (!confirm("Barcha yozuvlar va PIN-kod O'CHIRILADI. Aniq davom etasizmi?")) return;
+    try { localStorage.removeItem(KEY); localStorage.removeItem(METAKEY); localStorage.removeItem(LOCKKEY); } catch (e) {}
+    location.reload();
+  } else hideLock();
+}
+
+/* ---------- hisobot ---------- */
+const dot = s => s.split("-").reverse().join(".");
+function repRange() {
+  const today = fmt(new Date());
+  if (rep.mode === "custom") return [rep.from || today, rep.to || today];
+  const a = parse(rep.anchor);
+  if (rep.mode === "day") return [rep.anchor, rep.anchor];
+  if (rep.mode === "week") { const m = new Date(a); m.setDate(a.getDate() - ((a.getDay() + 6) % 7)); const e = new Date(m); e.setDate(m.getDate() + 6); return [fmt(m), fmt(e)]; }
+  return [fmt(new Date(a.getFullYear(), a.getMonth(), 1)), fmt(new Date(a.getFullYear(), a.getMonth() + 1, 0))];
+}
+function repShift(d) {
+  const a = parse(rep.anchor);
+  if (rep.mode === "month") rep.anchor = fmt(new Date(a.getFullYear(), a.getMonth() + d, 1));
+  else { a.setDate(a.getDate() + (rep.mode === "week" ? 7 * d : d)); rep.anchor = fmt(a); }
+}
+function repData() {
+  const [from, to] = repRange();
+  const list = db.appts.filter(a => a.date >= from && a.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const came = list.filter(a => a.status === "keldi").length, no = list.filter(a => a.status === "kelmadi").length;
+  return { from, to, list, came, no, open: list.length - came - no };
+}
+function renderReport() {
+  const R = repData(), { from, to, list, came, no, open } = R;
+  const rate = (came + no) ? Math.round(came * 100 / (came + no)) + "%" : "—";
+  const uniq = new Set(list.map(a => (a.phone || a.name).toLowerCase().replace(/\s+/g, ""))).size;
+  const byDay = {}; list.forEach(a => { (byDay[a.date] = byDay[a.date] || []).push(a); });
+  const days = Object.keys(byDay).sort().map(k => {
+    const L = byDay[k], c = L.filter(a => a.status === "keldi").length, n = L.filter(a => a.status === "kelmadi").length;
+    return `<button class="dr" data-act="gotoday" data-date="${k}"><span><b>${longDate(k)}</b></span><span>${L.length} ta · ✓${c} ✗${n}</span></button>`;
+  }).join("");
+  const MODES = [["day", "Kun"], ["week", "Hafta"], ["month", "Oy"], ["custom", "Oraliq"]];
+  const fd = parse(from);
+  const label = rep.mode === "month" ? MN[fd.getMonth()][0].toUpperCase() + MN[fd.getMonth()].slice(1) + " " + fd.getFullYear() : (from === to ? longDate(from) : dot(from) + " – " + dot(to));
+  $("#view").innerHTML = `<h1 style="margin-bottom:10px">Hisobot</h1>
+    <div class="seg">${MODES.map(m => `<button class="${rep.mode === m[0] ? "on" : ""}" data-act="repmode" data-m="${m[0]}">${m[1]}</button>`).join("")}</div>
+    ${rep.mode === "custom"
+      ? `<div class="two" style="margin:8px 0"><label class="sub">Dan<input type="date" id="rep_from" value="${from}" style="display:block;width:100%;margin-top:4px;background:var(--card);border:0;border-radius:10px;padding:10px"></label><label class="sub">Gacha<input type="date" id="rep_to" value="${to}" style="display:block;width:100%;margin-top:4px;background:var(--card);border:0;border-radius:10px;padding:10px"></label></div>`
+      : `<div class="hdr" style="align-items:center;margin:8px 0"><button class="link" style="font-size:26px;padding:0 12px" data-act="repnav" data-d="-1">‹</button><b>${label}</b><button class="link" style="font-size:26px;padding:0 12px" data-act="repnav" data-d="1">›</button></div>`}
+    <div class="stats">
+      <div class="stat"><b>${list.length}</b><span>Jami yozuv</span></div>
+      <div class="stat ok"><b>${came}</b><span>Keldi</span></div>
+      <div class="stat bad"><b>${no}</b><span>Kelmadi</span></div>
+      <div class="stat"><b>${rate}</b><span>Kelish foizi</span></div>
+      <div class="stat"><b>${open}</b><span>Kutilmoqda</span></div>
+      <div class="stat"><b>${uniq}</b><span>Alohida bemor</span></div>
+    </div>
+    <button class="btn pri" data-act="xlsx" ${list.length ? "" : "disabled"}>📥 Excel (.xlsx) faylga saqlash</button>
+    ${days || `<div class="empty">Bu davrda yozuv yo'q</div>`}`;
+}
+
+/* ---------- Excel (.xlsx) — kutubxonasiz ---------- */
+function crc32(b) { let crc = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) { crc ^= b[i]; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); } return (crc ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data), sz = data.length;
+    const local = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(name.length), ...u16(0)]);
+    parts.push(local, name, data);
+    central.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(sz), ...u32(sz), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), name);
+    offset += local.length + name.length + sz;
+  }
+  let cdSize = 0; central.forEach(c => cdSize += c.length);
+  const end = new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(offset), ...u16(0)]);
+  return new Blob([...parts, ...central, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+const xe = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+function buildXlsx(rows, widths) {
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const sd = rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => `<c r="${String.fromCharCode(65 + ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${xe(v)}</t></is></c>`).join("") + "</row>").join("");
+  const cols = "<cols>" + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols>";
+  return zipStore([
+    { name: "[Content_Types].xml", data: H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: "_rels/.rels", data: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: "xl/workbook.xml", data: H + `<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Qabullar" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: "xl/styles.xml", data: H + `<styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: "xl/worksheets/sheet1.xml", data: H + `<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${sd}</sheetData></worksheet>` }
+  ]);
+}
+async function exportXlsx() {
+  const { from, to, list, came, no } = repData();
+  if (!list.length) return toast("Bu davrda yozuv yo'q");
+  const rows = [["Sana", "Vaqt", "Bemor", "Telefon", "Holat", "Izoh"]]
+    .concat(list.map(a => [dot(a.date), a.time, a.name, a.phone || "", ST[a.status] || "", a.note || ""]))
+    .concat([[], ["Jami yozuv", String(list.length)], ["Keldi", String(came)], ["Kelmadi", String(no)]]);
+  const blob = buildXlsx(rows, [12, 8, 28, 18, 12, 30]);
+  const name = "qabul-hisobot-" + from + "_" + to + ".xlsx";
+  await shareFile(new File([blob], name, { type: blob.type }));
 }
 
 /* ---------- hodisalar ---------- */
@@ -391,6 +671,25 @@ document.addEventListener("click", e => {
     case "export": exportFile(); break;
     case "restore": $("#restoreFile").click(); break;
     case "share": shareDay(); break;
+    case "rem": {
+      const a = db.appts.find(x => x.id === b.dataset.id);
+      if (!a) break;
+      if (db.settings.remChan === "tg") { copyText(remText(a)); toast("Matn nusxalandi. Telegramda joylashtiring"); }
+      a.reminded = Date.now(); saveDb();
+      b.textContent = "✓ Qayta yuborish";
+      break;
+    }
+    case "remlist": openReminders(); break;
+    case "todoctor": sendToDoctor(false); break;
+    case "key": lockKey(b.dataset.k); break;
+    case "lockalt": lockAlt(); break;
+    case "pinset": showLock("set1"); break;
+    case "pinchange": showLock("verify", () => showLock("set1")); break;
+    case "pinoff": showLock("verify", () => { lock.hash = ""; lock.salt = ""; wr(LOCKKEY, lock); toast("PIN-kod o'chirildi"); render(); }); break;
+    case "repmode": rep.mode = b.dataset.m; render(); break;
+    case "repnav": repShift(Number(b.dataset.d)); render(); break;
+    case "gotoday": cur = b.dataset.date; view = "day"; render(); scrollTo(0, 0); break;
+    case "xlsx": exportXlsx(); break;
   }
 });
 
@@ -407,6 +706,9 @@ document.addEventListener("change", e => {
     if (ph && !ph.value) { const m = db.appts.filter(a => a.name === el.value.trim() && a.phone).sort((a, b) => b.date.localeCompare(a.date))[0]; if (m) ph.value = m.phone; }
     return;
   }
+  if (el.id === "rep_from") { rep.from = el.value; render(); return; }
+  if (el.id === "rep_to") { rep.to = el.value; render(); return; }
+  if (el.dataset.lock) { lock[el.dataset.lock] = Number(el.value); wr(LOCKKEY, lock); toast("Saqlandi"); return; }
   if (el.dataset.set) {
     const k = el.dataset.set;
     let v = el.type === "checkbox" ? el.checked : el.value;
@@ -418,13 +720,25 @@ document.addEventListener("change", e => {
   if (el.dataset.tg) { tg[el.dataset.tg] = el.value.trim(); wr(TGKEY, tg); toast("Saqlandi"); }
 });
 
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { render(); autoBackup(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    hiddenAt = Date.now();
+    if (lock.hash && !locked) { if (lock.after === 0) lockNow(); else document.body.classList.add("shield"); }
+  } else {
+    document.body.classList.remove("shield");
+    if (lock.hash && !locked && Date.now() - hiddenAt > lock.after * 1000) lockNow();
+    if (!locked) render();
+    autoBackup(); autoDoctor();
+  }
+});
 
 /* ---------- ishga tushirish ---------- */
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (lock.hash) { setLocked(true); showLock("unlock"); }
 render();
 autoBackup();
+autoDoctor();
 </script>
 </body>
 </html>
